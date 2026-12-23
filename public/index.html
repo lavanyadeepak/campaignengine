@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title id="pageTitle">Tweetbank</title>
+<title id="pageTitle">Campaign Engine</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./assets/styles/styles.css"/>
@@ -12,23 +12,23 @@
 
 <header>
   <div class="header-left">
-    <span class="paw-icon">🐾</span>
-    <div class="site-title" id="siteTitle">Bring Back <span>Brownie</span><br><small id="siteSubtitle" style="font-size:0.65em;font-weight:400;color:#aaa;font-family:'DM Mono',monospace;">Tweetbank</small></div>
+    <span class="paw-icon">⚙️</span>
+    <div class="site-title" id="siteTitle">Campaign <span>Engine</span><br><small id="siteSubtitle" style="font-size:0.65em;font-weight:400;color:#aaa;font-family:'DM Mono',monospace;">Create. Preview. Share.</small></div>
   </div>
   <div class="header-right">
-    <button class="btn btn-admin" id="adminToggle" onclick="toggleAdmin()">Admin</button>
+    <button class="btn btn-admin" id="adminToggle" onclick="toggleAdmin()">Admin tools</button>
   </div>
 </header>
 
 <div class="stats-bar" id="statsBar">
-  <div class="stat"><strong id="statTotal">36</strong> tweets ready</div>
-  <div class="stat"><strong id="statIcon">🐕</strong> <span id="statText">#BringBackBrownie</span></div>
+  <div class="stat"><strong id="statTotal">0</strong> items ready</div>
+  <div class="stat"><strong id="statIcon">⚙️</strong> <span id="statText">Campaign content engine</span></div>
 </div>
 
 <div class="hero">
-  <div class="hero-tag" id="heroTag">Dog Welfare Campaign</div>
-  <h1 id="heroHeading">Help Us Find <em>Brownie</em></h1>
-  <p id="heroDescription">Select a tweet, copy or post directly through your X account. One voice at a time — let's bring Brownie home.</p>
+  <div class="hero-tag" id="heroTag">Campaign content engine</div>
+  <h1 id="heroHeading">Turn ideas into <em>action</em></h1>
+  <p id="heroDescription">Prepare campaign content, preview it, and share it with your community.</p>
 </div>
 
 <div class="controls">
@@ -42,18 +42,38 @@
 </div>
 
 <div class="admin-panel" id="adminPanel" hidden>
-  <div class="admin-title">Upload a new Tweetbank JSON</div>
+  <div class="admin-title">Load campaign content from JSON</div>
   <div class="admin-row">
-    <input class="admin-input" type="password" id="adminToken" placeholder="Upload token" autocomplete="current-password">
     <input class="admin-file" type="file" id="tweetbankFile" accept="application/json">
-    <button class="btn btn-admin-upload" onclick="uploadTweetbank()">Upload</button>
+    <button class="btn btn-admin-upload" onclick="uploadTweetbank()">Load JSON</button>
     <a class="admin-link" href="/template.tweetbank.json" download>Download template</a>
   </div>
   <div class="admin-hint">
-    The uploaded file must include <code>config</code> and <code>tweets</code> fields (same structure as the template).
+    The file must include <code>config</code> and <code>tweets</code> fields. The content is saved for visitors to this engine.
   </div>
   <div class="admin-msg" id="adminMsg" aria-live="polite"></div>
 </div>
+
+<div class="admin-panel" id="pdfPanel" hidden>
+  <div class="admin-title">Create a standalone HTML page from PDF</div>
+  <div class="admin-row">
+    <input class="admin-file" type="file" id="pdfFile" accept="application/pdf,.pdf">
+    <input class="admin-input" type="text" id="pdfTitle" maxlength="100" placeholder="Page title" value="Campaign tweets">
+    <button class="btn btn-admin-upload" onclick="generatePdfPage('preview')">Preview HTML</button>
+    <button class="btn btn-admin-upload" onclick="generatePdfPage('download')">Download HTML</button>
+  </div>
+  <div class="admin-hint">Tweet links are extracted from the PDF. Preview opens a standalone page; download saves that page as an HTML file.</div>
+</div>
+
+<dialog id="loginDialog" class="details-dialog">
+  <form id="loginForm" onsubmit="loginAdmin(event)">
+    <div class="dialog-heading"><div class="admin-title">Sign in to admin tools</div><button type="button" class="dialog-close" onclick="closeLoginDialog()" aria-label="Close">×</button></div>
+    <label class="login-field">Username<input class="admin-input" name="username" autocomplete="username" required></label>
+    <label class="login-field">Password<input class="admin-input" name="password" type="password" autocomplete="current-password" required></label>
+    <div class="admin-msg" id="loginMsg" role="alert"></div>
+    <div class="dialog-actions"><button type="button" class="btn" onclick="closeLoginDialog()">Cancel</button><button class="btn btn-admin-upload" type="submit">Sign in</button></div>
+  </form>
+</dialog>
 
 <div class="tweet-grid" id="tweetGrid"></div>
 
@@ -64,12 +84,11 @@
 <footer class="footer-credit">
   <div class="credit-content">
     <p>
-      Inspired by <strong>Kaddu &amp; Brownie</strong> — the community dogs of Delhi Airport.<br>
-      <small>Kaddu is safe ❤️ | #BringBackBrownie continues</small>
+      A flexible toolkit for preparing and sharing campaign content.<br>
+      <small>Load a campaign JSON or turn PDF tweet links into a standalone HTML page.</small>
     </p>
     <p class="made-with">
-      Built with love for animal welfare &amp; responsible activism<br>
-      <a href="https://x.com/lavanyadeepak" target="_blank">@lavanyadeepak</a>
+      Campaign Engine — create, preview, and share.
     </p>
   </div>
 </footer>

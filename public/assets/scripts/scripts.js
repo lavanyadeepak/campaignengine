@@ -35,25 +35,36 @@ async function loadData() {
 }
 
 function toggleAdmin() {
-  adminOpen = !adminOpen;
-  const panel = document.getElementById('adminPanel');
-  if (panel) panel.hidden = !adminOpen;
+  if (adminOpen) return setAdminPanels(false);
+  fetch('/api/session')
+    .then((res) => {
+      if (res.ok) return setAdminPanels(true);
+      if (res.status === 401) return showLoginDialog();
+      showToast('Could not verify the admin session.');
+    })
+    .catch(() => showToast('Unable to check the admin session (network/server error).'));
+}
 
-  if (adminOpen) {
-    const tokenEl = document.getElementById('adminToken');
-    if (tokenEl && !tokenEl.value) tokenEl.value = sessionStorage.getItem('uploadToken') || '';
-  }
+function showLoginDialog() {
+  document.getElementById('loginMsg').textContent = '';
+  document.getElementById('loginDialog').showModal();
+}
+
+function setAdminPanels(open) {
+  adminOpen = open;
+  document.getElementById('adminPanel').hidden = !open;
+  document.getElementById('pdfPanel').hidden = !open;
+  document.getElementById('adminToggle').textContent = open ? 'Close admin tools' : 'Admin tools';
+}
+
+function closeLoginDialog() {
+  document.getElementById('loginDialog')?.close();
 }
 
 async function uploadTweetbank() {
-  const tokenEl = document.getElementById('adminToken');
   const fileEl = document.getElementById('tweetbankFile');
-  const msgEl = document.getElementById('adminMsg');
-
-  const token = tokenEl ? tokenEl.value.trim() : '';
   const file = fileEl ? fileEl.files?.[0] : null;
 
-  if (!token) return setAdminMsg('Upload token required.', true);
   if (!file) return setAdminMsg('Please choose a JSON file to upload.', true);
 
   let jsonText = '';
@@ -77,23 +88,57 @@ async function uploadTweetbank() {
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ ...data, token }),
+      body: JSON.stringify(data),
     });
     const out = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      setAdminPanels(false);
+      showLoginDialog();
+      return;
+    }
     if (!res.ok) return setAdminMsg(out?.error || 'Upload failed.', true);
 
-    sessionStorage.setItem('uploadToken', token);
     await loadData();
     render();
     setAdminMsg(`Uploaded OK. Loaded ${tweets.length} tweets.`);
   } catch {
     setAdminMsg('Upload failed (network/server error).', true);
   }
+}
 
-  function setAdminMsg(message, isError) {
-    if (!msgEl) return;
-    msgEl.textContent = message;
-    msgEl.style.color = isError ? '#b84a1e' : '';
+function setAdminMsg(message, isError = false) {
+  const messageElement = document.getElementById('adminMsg');
+  if (!messageElement) return;
+  messageElement.textContent = message;
+  messageElement.style.color = isError ? '#b84a1e' : '';
+}
+
+async function loginAdmin(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const messageElement = document.getElementById('loginMsg');
+  const submitButton = form.querySelector('button[type="submit"]');
+  const credentials = Object.fromEntries(new FormData(form));
+  submitButton.disabled = true;
+  messageElement.textContent = '';
+  try {
+    const response = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(credentials),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      messageElement.textContent = result.error || 'Sign in failed.';
+      return;
+    }
+    form.reset();
+    closeLoginDialog();
+    setAdminPanels(true);
+  } catch {
+    messageElement.textContent = 'Sign in failed (network/server error).';
+  } finally {
+    submitButton.disabled = false;
   }
 }
 
@@ -269,4 +314,49 @@ function showToast(msg) {
   el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
+}
+// ── PDF-to-HTML generator ────────────────────────────────────────────────────
+async function generatePdfPage(action) {
+  const file = document.getElementById('pdfFile')?.files?.[0];
+  if (!file) return setAdminMsg('Please choose a PDF file to upload.', true);
+
+  const previewWindow = action === 'preview' ? window.open('about:blank', '_blank') : null;
+  if (action === 'preview' && !previewWindow) return setAdminMsg('Allow pop-ups to preview the generated page.', true);
+
+  const body = new FormData();
+  body.append('pdf', file);
+  body.append('title', document.getElementById('pdfTitle').value);
+  body.append('action', action);
+  setAdminMsg('Extracting tweet links from the PDF…');
+  try {
+    const response = await fetch('/api/pdf-html', { method: 'POST', body });
+    if (!response.ok) {
+      const result = await response.json().catch(() => ({}));
+      if (previewWindow) previewWindow.close();
+      if (response.status === 401) {
+        setAdminPanels(false);
+        showLoginDialog();
+        return;
+      }
+      return setAdminMsg(result.error || 'PDF processing failed.', true);
+    }
+
+    const html = await response.text();
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    if (action === 'preview') {
+      previewWindow.location.href = url;
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      setAdminMsg('Preview opened in a new tab.');
+    } else {
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'campaign-tweets.html';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      setAdminMsg('Standalone HTML downloaded.');
+    }
+  } catch {
+    if (previewWindow) previewWindow.close();
+    setAdminMsg('PDF processing failed (network/server error).', true);
+  }
 }
