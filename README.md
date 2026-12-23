@@ -1,20 +1,14 @@
-# 🐾 Tweetbank
+# Campaign Engine
 
-A lightweight Node.js web app for animal welfare (and other) campaign groups to publish a curated set of tweets — so supporters can copy or post them to X in one click.
-
-**Inspired by Kaddu & Brownie** — the community dogs of Delhi Airport who disappeared in early 2026. Kaddu was found after sustained court pressure and citizen searches. Brownie is still missing. [#BringBackBrownie](https://x.com/search?q=%23BringBackBrownie)
-
-Live at → **[tweetbank.vercel.app](https://tweetbank.vercel.app)**
-
----
+A lightweight Node.js app for preparing campaign content. Load a campaign JSON for the live page, or upload a PDF containing X/Twitter intent links to preview or download a standalone HTML page.
 
 ## Features
 
-- Browse a tweetbank with **Copy** and **Post on X** (Twitter intent) buttons
+- Browse campaign content with **Copy** and **Post on X** buttons
 - Filter tweets by **Hindi / English** and free-text search
-- Fully **whitelabel** — all page text (title, hero, stats bar) driven by a `config` block in the JSON
-- **Admin upload panel** (token-protected) to swap the active tweetbank without redeploying
-- Uploaded data persists across restarts via `data/current.tweetbank.json`
+- Configure page text through the JSON `config` block
+- Sign in to the admin tools to load campaign JSON or generate standalone HTML from PDF link annotations
+- Uploaded campaign data persists in private Vercel Blob storage
 
 ---
 
@@ -28,8 +22,9 @@ public/
   assets/
     styles/styles.css
     scripts/scripts.js
-data/
-  current.tweetbank.json           ← Last uploaded tweetbank (auto-created)
+lib/
+  extract.js                       ← Extracts linked tweets from PDF annotations
+  render.js                        ← Renders standalone HTML pages
 ```
 
 ---
@@ -42,16 +37,21 @@ data/
 npm install
 ```
 
-### 2. Configure environment
+### 2. Configure admin accounts
 
-Create a `.env` file (or set env vars directly):
+Add one or more accounts to the `UPLOAD_USERS` object near the top of `server.js`:
 
-```env
-UPLOAD_TOKEN=a-long-random-secret-token
-PORT=3000
+```js
+const UPLOAD_USERS = {
+  admin: 'replace-with-a-strong-password',
+  // Passwords may use the explicit base64: prefix:
+  // editor: 'base64:cGFzc3dvcmQ=',
+};
 ```
 
-`UPLOAD_TOKEN` protects the `/api/upload` endpoint. If not set, uploads are disabled (the Admin panel will show an error).
+Base64 is encoding, not encryption. Avoid committing real passwords, and use HTTPS when deploying.
+
+Set `PORT=3004` in `.env` if you want to override the default local port.
 
 ### 3. Run
 
@@ -59,17 +59,19 @@ PORT=3000
 node server.js
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3004](http://localhost:3004).
 
 ---
 
-## Whitelabeling a campaign
+## Preparing a campaign
 
 1. Download the template from the UI (or from `/template.tweetbank.json`)
 2. Fill in the `config` block and replace the `tweets` array
-3. Log in to the Admin panel (top-right), enter your upload token, and upload the file
+3. Sign in through **Admin tools** and load the JSON file
 
-All page text updates instantly — no code changes, no redeployment.
+The live page updates with the uploaded campaign content.
+
+To create a portable page from a PDF, sign in, select the PDF, enter a title, then choose **Preview HTML** or **Download HTML**. The extractor reads PDF link annotations; the PDF itself is not saved.
 
 ### `config` fields
 
@@ -105,12 +107,14 @@ Tweets containing Devanagari characters are automatically tagged as Hindi and ap
 |---|---|---|---|
 | GET | `/api/tweets` | — | Returns the current tweets array |
 | GET | `/api/config` | — | Returns the current config object |
-| POST | `/api/upload` | `UPLOAD_TOKEN` | Replaces the active tweetbank |
+| POST | `/api/login` | — | Starts an admin session using the configured username and password |
+| GET | `/api/session` | Admin cookie | Checks whether the session is active |
+| POST | `/api/upload` | Admin cookie | Replaces the active campaign JSON |
+| POST | `/api/pdf-html` | Admin cookie | Returns a standalone HTML preview or download from a PDF |
 
-Upload request body:
+JSON upload request body:
 ```json
 {
-  "token": "your-upload-token",
   "config": { … },
   "tweets": [ … ]
 }
@@ -130,12 +134,4 @@ The app runs as a standard Node/Express server. Add a `vercel.json`:
 }
 ```
 
-Set `UPLOAD_TOKEN` in your Vercel project's Environment Variables.
-
-> **Note:** Vercel's filesystem is ephemeral — uploaded tweetbanks won't survive a cold restart. For durable persistence, replace the `fs.writeFileSync` in `server.js` with a KV store (e.g. Vercel KV, Redis, or a simple JSON bin).
-
----
-
-## Built with love for animal welfare & responsible activism
-
-*— [@lavanyadeepak](https://x.com/lavanyadeepak)*
+Configure `UPLOAD_USERS` in `server.js` before deployment. Uploaded campaign JSON is stored in private Blob storage.
